@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { query } from '../config/db.js';
 import { env } from '../config/env.js';
 import { verifyPassword } from '../services/password.service.js';
+import { recordAuditLog } from '../services/audit.service.js';
 
 export async function login(req, res, next) {
   try {
@@ -24,14 +25,38 @@ export async function login(req, res, next) {
 
     const user = rows[0];
     if (!user) {
+      await recordAuditLog({
+        req,
+        username: normalizedEmail,
+        userRole: 'Desconocido',
+        action: 'AUTH_LOGIN_FAILED',
+        entityType: 'auth',
+        details: { reason: 'Usuario no encontrado' },
+      });
       return res.status(401).json({ error: 'Credenciales inválidas.' });
     }
     if (!user.is_active) {
+      await recordAuditLog({
+        req,
+        user: { id: user.id, email: user.email, role: user.role_name },
+        action: 'AUTH_LOGIN_FAILED',
+        entityType: 'auth',
+        entityId: user.id,
+        details: { reason: 'Usuario inactivo' },
+      });
       return res.status(403).json({ error: 'Usuario desactivado. Contacte al Administrador.' });
     }
 
     const validPassword = await verifyPassword(String(password), user.password_hash);
     if (!validPassword) {
+      await recordAuditLog({
+        req,
+        user: { id: user.id, email: user.email, role: user.role_name },
+        action: 'AUTH_LOGIN_FAILED',
+        entityType: 'auth',
+        entityId: user.id,
+        details: { reason: 'Contraseña incorrecta' },
+      });
       return res.status(401).json({ error: 'Credenciales inválidas.' });
     }
 
@@ -47,6 +72,15 @@ export async function login(req, res, next) {
       env.jwtSecret,
       { expiresIn: env.jwtExpiresIn }
     );
+
+    await recordAuditLog({
+      req,
+      user: { id: user.id, email: user.email, role: user.role_name },
+      action: 'AUTH_LOGIN_SUCCESS',
+      entityType: 'auth',
+      entityId: user.id,
+      details: { email: user.email },
+    });
 
     return res.json({
       token,
