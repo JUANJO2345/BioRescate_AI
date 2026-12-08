@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
+import { recordAuditLog } from '../services/audit.service.js';
 
 export function authenticateJWT(req, res, next) {
   const authHeader = req.headers.authorization || '';
@@ -34,11 +35,23 @@ export function authenticateJWT(req, res, next) {
 }
 
 export function authorizeRoles(...allowedRoles) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({ error: 'Sesión no autenticada.' });
     }
     if (!allowedRoles.includes(req.user.role)) {
+      try {
+        await recordAuditLog({
+          req,
+          user: req.user,
+          action: 'RBAC_ACCESS_DENIED',
+          entityType: 'route',
+          entityId: req.originalUrl,
+          details: { requiredRoles: allowedRoles, method: req.method },
+        });
+      } catch (auditErr) {
+        console.error('[Audit Error]', auditErr);
+      }
       return res.status(403).json({
         error: `Acceso denegado para el rol "${req.user.role}". Roles autorizados: ${allowedRoles.join(', ')}.`,
       });
@@ -48,11 +61,23 @@ export function authorizeRoles(...allowedRoles) {
 }
 
 export function authorizePermission(permission) {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({ error: 'Sesión no autenticada.' });
     }
     if (!req.user.permissions.includes(permission)) {
+      try {
+        await recordAuditLog({
+          req,
+          user: req.user,
+          action: 'RBAC_ACCESS_DENIED',
+          entityType: 'permission',
+          entityId: permission,
+          details: { path: req.originalUrl, method: req.method },
+        });
+      } catch (auditErr) {
+        console.error('[Audit Error]', auditErr);
+      }
       return res.status(403).json({
         error: `Permiso insuficiente (${permission}) para el rol "${req.user.role}".`,
       });

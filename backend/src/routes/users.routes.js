@@ -3,6 +3,7 @@ import { query } from '../config/db.js';
 import { ROLES } from '../config/roles.js';
 import { authenticateJWT, authorizeRoles } from '../middlewares/auth.middleware.js';
 import { hashPassword, validatePasswordStrength } from '../services/password.service.js';
+import { recordAuditLog } from '../services/audit.service.js';
 
 const router = Router();
 
@@ -53,6 +54,18 @@ router.post('/', async (req, res, next) => {
        RETURNING id, full_name, email, is_active, created_at`,
       [String(fullName).trim(), normalizedEmail, passwordHash, roleRes.rows[0].id]
     );
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action: 'USER_CREATED',
+      entityType: 'user',
+      entityId: rows[0].id,
+      details: {
+        createdEmail: normalizedEmail,
+        assignedRole: roleRes.rows[0].name,
+      },
+    });
 
     return res.status(201).json({
       user: {

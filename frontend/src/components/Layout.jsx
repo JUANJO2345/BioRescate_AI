@@ -73,10 +73,9 @@ const NAV_ITEMS = [
   },
   {
     to: '/auditoria',
-    label: 'Auditoría (HU-29)',
+    label: 'Log de Auditoría',
     icon: ClipboardList,
     roles: ['Administrador'],
-    soon: true,
   },
 ];
 

@@ -5,6 +5,7 @@ import Layout from './components/Layout.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import UnauthorizedPage from './pages/UnauthorizedPage.jsx';
+import AuditLogsPage from './pages/AuditLogsPage.jsx';
 
 function RoleModulePlaceholder({ title, description }) {
   return (
@@ -53,6 +54,17 @@ export default function App() {
                     title="Seguridad y Gestión de Usuarios"
                     description="Módulo exclusivo para el rol Administrador."
                   />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/auditoria"
+            element={
+              <ProtectedRoute allowedRoles={['Administrador']}>
+                <Layout>
+                  <AuditLogsPage />
                 </Layout>
               </ProtectedRoute>
             }

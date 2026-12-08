@@ -6,6 +6,7 @@ import { query } from './config/db.js';
 import authRoutes from './routes/auth.routes.js';
 import usersRoutes from './routes/users.routes.js';
 import modulesRoutes from './routes/modules.routes.js';
+import auditRoutes from './routes/audit.routes.js';
 
 export function createApp() {
   const app = express();
@@ -38,6 +39,7 @@ export function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/users', usersRoutes);
   app.use('/api/modules', modulesRoutes);
+  app.use('/api/audit-logs', auditRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Recurso no encontrado.' });
