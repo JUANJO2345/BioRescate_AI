@@ -1,9 +1,8 @@
 import { Router } from 'express';
-import bcrypt from 'bcryptjs';
 import { query } from '../config/db.js';
-import { env } from '../config/env.js';
 import { ROLES } from '../config/roles.js';
 import { authenticateJWT, authorizeRoles } from '../middlewares/auth.middleware.js';
+import { hashPassword, validatePasswordStrength } from '../services/password.service.js';
 
 const router = Router();
 
@@ -31,10 +30,9 @@ router.post('/', async (req, res, next) => {
         error: 'Campos obligatorios: fullName, email, password y role.',
       });
     }
-    if (String(password).length < 8) {
-      return res.status(400).json({
-        error: 'La contraseña debe tener al menos 8 caracteres.',
-      });
+    const strength = validatePasswordStrength(password);
+    if (!strength.valid) {
+      return res.status(400).json({ error: strength.message });
     }
 
     const roleRes = await query('SELECT id, name FROM roles WHERE name = $1', [role]);
@@ -48,7 +46,7 @@ router.post('/', async (req, res, next) => {
       return res.status(409).json({ error: 'Ya existe un usuario con ese correo electrónico.' });
     }
 
-    const passwordHash = await bcrypt.hash(String(password), env.bcryptRounds);
+    const passwordHash = await hashPassword(String(password));
     const { rows } = await query(
       `INSERT INTO users (full_name, email, password_hash, role_id)
        VALUES ($1, $2, $3, $4)

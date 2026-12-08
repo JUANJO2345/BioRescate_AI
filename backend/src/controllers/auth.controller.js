@@ -1,7 +1,7 @@
-import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { query } from '../config/db.js';
 import { env } from '../config/env.js';
+import { verifyPassword } from '../services/password.service.js';
 
 export async function login(req, res, next) {
   try {
@@ -30,7 +30,7 @@ export async function login(req, res, next) {
       return res.status(403).json({ error: 'Usuario desactivado. Contacte al Administrador.' });
     }
 
-    const validPassword = await bcrypt.compare(String(password), user.password_hash);
+    const validPassword = await verifyPassword(String(password), user.password_hash);
     if (!validPassword) {
       return res.status(401).json({ error: 'Credenciales inválidas.' });
     }

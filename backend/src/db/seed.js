@@ -1,7 +1,6 @@
-import bcrypt from 'bcryptjs';
 import { pool as defaultPool } from '../config/db.js';
-import { env } from '../config/env.js';
 import { ROLE_CATALOG, ROLES } from '../config/roles.js';
+import { hashPassword } from '../services/password.service.js';
 
 export const SEED_USERS = [
   {
@@ -54,7 +53,7 @@ export async function seedDatabase(dbPool = defaultPool) {
     roleIdByName.set(rows[0].name, rows[0].id);
   }
 
-  const passwordHash = await bcrypt.hash(DEFAULT_DEMO_PASSWORD, env.bcryptRounds);
+  const passwordHash = await hashPassword(DEFAULT_DEMO_PASSWORD);
 
   for (const user of SEED_USERS) {
     const roleId = roleIdByName.get(user.role);
