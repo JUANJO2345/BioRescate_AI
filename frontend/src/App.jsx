@@ -1,10 +1,145 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext.jsx';
+import ProtectedRoute from './components/ProtectedRoute.jsx';
+import Layout from './components/Layout.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import DashboardPage from './pages/DashboardPage.jsx';
+import UnauthorizedPage from './pages/UnauthorizedPage.jsx';
+
+function RoleModulePlaceholder({ title, description }) {
+  return (
+    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-2">
+      <h2 className="text-xl font-bold text-white">{title}</h2>
+      <p className="text-sm text-slate-400">{description}</p>
+    </div>
+  );
+}
+
 export default function App() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 text-emerald-400">
-      <div className="text-center space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">BioRescate AI</h1>
-        <p className="text-slate-400 text-sm">Estructura base inicializada — Sprint 1</p>
-      </div>
-    </div>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <DashboardPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/no-autorizado"
+            element={
+              <ProtectedRoute>
+                <Layout>
+                  <UnauthorizedPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin-config"
+            element={
+              <ProtectedRoute allowedRoles={['Administrador']}>
+                <Layout>
+                  <RoleModulePlaceholder
+                    title="Seguridad y Gestión de Usuarios"
+                    description="Módulo exclusivo para el rol Administrador."
+                  />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/centro-mando"
+            element={
+              <ProtectedRoute allowedRoles={['Administrador', 'Coordinador']}>
+                <Layout>
+                  <RoleModulePlaceholder
+                    title="Centro de Mando de Emergencias"
+                    description="Autorizado para Administrador y Coordinador."
+                  />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/analitica"
+            element={
+              <ProtectedRoute allowedRoles={['Administrador', 'Coordinador', 'Analista']}>
+                <Layout>
+                  <RoleModulePlaceholder
+                    title="Analítica Ambiental del Páramo"
+                    description="Autorizado para Administrador, Coordinador y Analista."
+                  />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/campo"
+            element={
+              <ProtectedRoute allowedRoles={['Administrador', 'Coordinador', 'Brigadista']}>
+                <Layout>
+                  <RoleModulePlaceholder
+                    title="Operaciones de Brigada en Campo"
+                    description="Autorizado para Administrador, Coordinador y Brigadista."
+                  />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/drones"
+            element={
+              <ProtectedRoute allowedRoles={['Administrador', 'Coordinador', 'Operador de dron']}>
+                <Layout>
+                  <RoleModulePlaceholder
+                    title="Telemetría y Vuelos de Dron"
+                    description="Autorizado para Administrador, Coordinador y Operador de dron."
+                  />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/reporte-ciudadano"
+            element={
+              <ProtectedRoute
+                allowedRoles={[
+                  'Administrador',
+                  'Coordinador',
+                  'Analista',
+                  'Brigadista',
+                  'Operador de dron',
+                  'Ciudadano',
+                ]}
+              >
+                <Layout>
+                  <RoleModulePlaceholder
+                    title="Reporte Manual de Incendio"
+                    description="Habilitado para todos los roles autenticados."
+                  />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
