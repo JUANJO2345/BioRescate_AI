@@ -145,6 +145,80 @@ export async function seedDatabase(dbPool = defaultPool) {
     }
   }
 
+  const hasIncidents = await dbPool.query(
+    "SELECT to_regclass('public.incidents') IS NOT NULL AS exists"
+  );
+  if (hasIncidents.rows[0]?.exists) {
+    const coordRes = await dbPool.query(
+      "SELECT id, full_name FROM users WHERE email = 'coordinador@biorescate.co' LIMIT 1"
+    );
+    const coordId = coordRes.rows[0]?.id ?? adminId;
+    const coordName = coordRes.rows[0]?.full_name ?? 'Coordinador Emergencias';
+
+    const existingInc = await dbPool.query(
+      "SELECT id FROM incidents WHERE code = 'INC-2026-001' LIMIT 1"
+    );
+
+    if (existingInc.rows.length === 0) {
+      const initialResources = [
+        {
+          id: 'RES-SEED-1',
+          type: 'Brigada',
+          name: 'Brigada Forestal Los Nevados Alpha',
+          status: 'Asignado',
+          assignedAt: new Date().toISOString(),
+        },
+        {
+          id: 'RES-SEED-2',
+          type: 'Dron',
+          name: 'Dron Térmico UAV-02',
+          status: 'Asignado',
+          assignedAt: new Date().toISOString(),
+        },
+      ];
+
+      const incInsert = await dbPool.query(
+        `INSERT INTO incidents (
+           code, title, zone_name, latitude, longitude,
+           severity, status, escalation_level, assigned_resources,
+           origin_alert_ref, opened_by
+         )
+         VALUES (
+           'INC-2026-001',
+           'Foco térmico en ladera occidental Laguna del Otún',
+           'Cuenca Alta Laguna del Otún',
+           4.782450,
+           -75.414820,
+           'Alta',
+           'En atención',
+           2,
+           $1::jsonb,
+           'ALT-2026-014',
+           $2
+         )
+         RETURNING id`,
+        [JSON.stringify(initialResources), coordId]
+      );
+
+      const incidentId = incInsert.rows[0].id;
+      const seedEntries = [
+        ['APERTURA', 'Expediente abierto tras confirmación de foco térmico en campo.', { originAlertRef: 'ALT-2026-014' }],
+        ['ALERTA', 'Alerta automática confirmada: temperatura 28.4 °C, humedad 21 % y humo 134 ppm.', { severity: 'Alta' }],
+        ['PREDICCION', 'Proyección inicial de propagación hacia sector nororiental en ventana de 15 min.', { windKmh: 18 }],
+        ['RUTA', 'Ruta de acceso asignada por sendero El Cisne (tiempo estimado 22 min).', { routeCode: 'RUTA-OTUN-03' }],
+        ['RECURSO', 'Asignados Brigada Forestal Los Nevados Alpha y Dron Térmico UAV-02.', { resources: 2 }],
+      ];
+
+      for (const [eventType, description, metadata] of seedEntries) {
+        await dbPool.query(
+          `INSERT INTO incident_logs (incident_id, event_type, description, metadata, author_id, author_name, author_role)
+           VALUES ($1, $2, $3, $4::jsonb, $5, $6, 'Coordinador')`,
+          [incidentId, eventType, description, JSON.stringify(metadata), coordId, coordName]
+        );
+      }
+    }
+  }
+
   return {
     rolesCount: roleIdByName.size,
     usersCount: SEED_USERS.length,
