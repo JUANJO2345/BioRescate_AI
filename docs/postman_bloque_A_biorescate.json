@@ -1,0 +1,216 @@
+{
+  "info": {
+    "name": "BioRescate AI - Bloque A (Seguridad, Auditoria, Umbrales e Incidentes)",
+    "_postman_id": "biorescate-bloque-a-2026",
+    "description": "Colección de endpoints REST sobre HTTPS (TLS 1.2+) para HU-28, HU-36, HU-29, HU-30 y HU-26.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://localhost:3443" },
+    { "key": "httpUrl", "value": "http://localhost:3000" },
+    { "key": "token", "value": "" },
+    { "key": "incidentId", "value": "1" },
+    { "key": "thresholdId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "HU-36 Seguridad TLS",
+      "item": [
+        {
+          "name": "Health HTTPS (TLS 1.2+)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/health"
+          }
+        },
+        {
+          "name": "Rechazo HTTP sin cifrar (426 Upgrade Required)",
+          "request": {
+            "method": "GET",
+            "url": "{{httpUrl}}/api/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "HU-28 Autenticación y Roles",
+      "item": [
+        {
+          "name": "Login Administrador (guarda {{token}})",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) pm.collectionVariables.set('token', res.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@biorescate.co\",\n  \"password\": \"BioRescate2026!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Login Coordinador",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"coordinador@biorescate.co\",\n  \"password\": \"BioRescate2026!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Perfil actual (/api/auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        },
+        {
+          "name": "Módulo Admin (/api/modules/admin-config)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/modules/admin-config"
+          }
+        }
+      ]
+    },
+    {
+      "name": "HU-29 Auditoría Inmutable",
+      "item": [
+        {
+          "name": "Listar Audit Logs (Solo Administrador)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/audit-logs?limit=20"
+          }
+        },
+        {
+          "name": "Intento de borrado bloqueado (403 Inmutable)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/audit-logs/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "HU-30 Umbrales e Intervalos",
+      "item": [
+        {
+          "name": "Listar perfiles de umbrales",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/thresholds"
+          }
+        },
+        {
+          "name": "Obtener perfil activo para detección (HU-06)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/thresholds/active?zoneCode=PARAMO_LOS_NEVADOS"
+          }
+        },
+        {
+          "name": "Actualizar umbral (audita automáticamente)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"zoneCode\": \"PARAMO_LOS_NEVADOS\",\n  \"zoneName\": \"Páramo de Los Nevados - Zona Central\",\n  \"season\": \"Seca\",\n  \"tempWarningC\": 20,\n  \"tempCriticalC\": 26,\n  \"humidityMinWarningPct\": 38,\n  \"humidityMinCriticalPct\": 24,\n  \"smokeWarningPpm\": 45,\n  \"smokeCriticalPpm\": 110,\n  \"predictionIntervalMin\": 15,\n  \"alertCooldownSec\": 60,\n  \"soundAlertEnabled\": true,\n  \"visualAlertEnabled\": true,\n  \"isActive\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/thresholds/{{thresholdId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "HU-26 Incidentes y Bitácora",
+      "item": [
+        {
+          "name": "Listar incidentes",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/incidents"
+          }
+        },
+        {
+          "name": "Detalle de incidente + bitácora cronológica",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/incidents/{{incidentId}}"
+          }
+        },
+        {
+          "name": "Abrir nuevo incidente",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Foco térmico detectado sector El Cisne\",\n  \"zoneName\": \"Sector El Cisne\",\n  \"latitude\": 4.8412,\n  \"longitude\": -75.3671,\n  \"severity\": \"Alta\",\n  \"resources\": [{ \"type\": \"Brigada\", \"name\": \"Brigada Alpha\" }]\n}"
+            },
+            "url": "{{baseUrl}}/api/incidents"
+          }
+        },
+        {
+          "name": "Registrar evento en bitácora",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventType\": \"MENSAJE\",\n  \"description\": \"Brigada establece línea de contención en flanco norte.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/incidents/{{incidentId}}/logs"
+          }
+        },
+        {
+          "name": "Cerrar incidente (verifica recursos asignados)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"closureSummary\": \"Foco liquidado y área enfriada sin puntos calientes.\",\n  \"releaseAllResources\": false\n}"
+            },
+            "url": "{{baseUrl}}/api/incidents/{{incidentId}}/close"
+          }
+        }
+      ]
+    }
+  ]
+}
