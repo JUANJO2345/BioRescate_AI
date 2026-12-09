@@ -66,10 +66,9 @@ const NAV_ITEMS = [
   },
   {
     to: '/umbrales',
-    label: 'Umbrales (HU-30)',
+    label: 'Umbrales y Alertas',
     icon: Sliders,
     roles: ['Administrador'],
-    soon: true,
   },
   {
     to: '/auditoria',
