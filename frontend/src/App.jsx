@@ -6,6 +6,7 @@ import LoginPage from './pages/LoginPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import UnauthorizedPage from './pages/UnauthorizedPage.jsx';
 import AuditLogsPage from './pages/AuditLogsPage.jsx';
+import ThresholdsPage from './pages/ThresholdsPage.jsx';
 
 function RoleModulePlaceholder({ title, description }) {
   return (
@@ -65,6 +66,17 @@ export default function App() {
               <ProtectedRoute allowedRoles={['Administrador']}>
                 <Layout>
                   <AuditLogsPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/umbrales"
+            element={
+              <ProtectedRoute allowedRoles={['Administrador']}>
+                <Layout>
+                  <ThresholdsPage />
                 </Layout>
               </ProtectedRoute>
             }
