@@ -1,5 +1,135 @@
 import { query } from '../config/db.js';
 
+export const VALID_SEASONS = Object.freeze(['Seca', 'Transición', 'Lluvias']);
+
+function createValidationError(message) {
+  const err = new Error(message);
+  err.status = 400;
+  return err;
+}
+
+export function validateThresholdPayload(payload = {}) {
+  const zoneCode = String(payload.zoneCode || '')
+    .trim()
+    .toUpperCase();
+  const zoneName = String(payload.zoneName || '').trim();
+  const season = String(payload.season || 'Seca').trim();
+
+  if (!zoneCode || zoneCode.length > 50) {
+    throw createValidationError('El código de zona/estación (zoneCode) es obligatorio.');
+  }
+  if (!zoneName || zoneName.length > 120) {
+    throw createValidationError('El nombre de la zona/estación (zoneName) es obligatorio.');
+  }
+  if (!VALID_SEASONS.includes(season)) {
+    throw createValidationError(
+      `Temporada inválida. Valores permitidos: ${VALID_SEASONS.join(', ')}.`
+    );
+  }
+
+  const tempWarningC = Number(payload.tempWarningC);
+  const tempCriticalC = Number(payload.tempCriticalC);
+  const humidityMinWarningPct = Number(payload.humidityMinWarningPct);
+  const humidityMinCriticalPct = Number(payload.humidityMinCriticalPct);
+  const smokeWarningPpm = Number(payload.smokeWarningPpm);
+  const smokeCriticalPpm = Number(payload.smokeCriticalPpm);
+  const predictionIntervalMin = Number(payload.predictionIntervalMin);
+  const alertCooldownSec =
+    payload.alertCooldownSec === undefined ? 60 : Number(payload.alertCooldownSec);
+
+  if (
+    !Number.isFinite(tempWarningC) ||
+    !Number.isFinite(tempCriticalC) ||
+    tempWarningC < -5 ||
+    tempCriticalC > 85
+  ) {
+    throw createValidationError(
+      'Los umbrales de temperatura deben estar entre -5 °C y 85 °C.'
+    );
+  }
+  if (tempWarningC >= tempCriticalC) {
+    throw createValidationError(
+      'Rango incoherente: la temperatura preventiva debe ser menor que la temperatura crítica.'
+    );
+  }
+
+  if (
+    !Number.isFinite(humidityMinWarningPct) ||
+    !Number.isFinite(humidityMinCriticalPct) ||
+    humidityMinCriticalPct < 5 ||
+    humidityMinWarningPct > 95
+  ) {
+    throw createValidationError(
+      'Los umbrales de humedad mínima deben estar entre 5 % y 95 %.'
+    );
+  }
+  if (humidityMinCriticalPct >= humidityMinWarningPct) {
+    throw createValidationError(
+      'Rango incoherente: la humedad crítica (más seca) debe ser menor que la humedad preventiva.'
+    );
+  }
+
+  if (
+    !Number.isFinite(smokeWarningPpm) ||
+    !Number.isFinite(smokeCriticalPpm) ||
+    smokeWarningPpm < 5 ||
+    smokeCriticalPpm > 5000
+  ) {
+    throw createValidationError(
+      'Los umbrales de humo deben estar entre 5 ppm y 5000 ppm.'
+    );
+  }
+  if (smokeWarningPpm >= smokeCriticalPpm) {
+    throw createValidationError(
+      'Rango incoherente: el umbral preventivo de humo debe ser menor que el umbral crítico.'
+    );
+  }
+
+  if (
+    !Number.isInteger(predictionIntervalMin) ||
+    predictionIntervalMin < 5 ||
+    predictionIntervalMin > 60
+  ) {
+    throw createValidationError(
+      'El intervalo de actualización de predicción debe ser un entero entre 5 y 60 minutos (HU-30).'
+    );
+  }
+
+  if (
+    !Number.isInteger(alertCooldownSec) ||
+    alertCooldownSec < 10 ||
+    alertCooldownSec > 600
+  ) {
+    throw createValidationError(
+      'El tiempo de agrupación/cooldown de alertas debe ser un entero entre 10 y 600 segundos.'
+    );
+  }
+
+  return {
+    zoneCode,
+    zoneName,
+    season,
+    tempWarningC,
+    tempCriticalC,
+    humidityMinWarningPct,
+    humidityMinCriticalPct,
+    smokeWarningPpm,
+    smokeCriticalPpm,
+    predictionIntervalMin,
+    alertCooldownSec,
+    soundAlertEnabled: payload.soundAlertEnabled !== false,
+    visualAlertEnabled: payload.visualAlertEnabled !== false,
+    isActive: payload.isActive !== false,
+  };
+}
+
+export async function countActiveThresholdProfiles() {
+  const { rows } = await query(
+    'SELECT COUNT(*)::int AS total FROM threshold_profiles WHERE is_active = TRUE'
+  );
+  return rows[0]?.total || 0;
+}
+
 const SELECT_FIELDS = `
   id,
   zone_code AS "zoneCode",
