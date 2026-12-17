@@ -1,6 +1,8 @@
 import { query } from '../config/db.js';
 import { broadcastEvent } from '../realtime/wsHub.js';
 import { listSensors } from './sensors.service.js';
+import { validatePhysicalReading } from './readingValidator.service.js';
+import { recordAuditLog } from './audit.service.js';
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -21,6 +23,19 @@ function mapReadingRow(row) {
     isValid: row.is_valid,
     anomalyReasons: row.anomaly_reasons || [],
     recordedAt: row.recorded_at,
+  };
+}
+
+function mapNotificationRow(row) {
+  return {
+    id: row.id,
+    sensorId: row.sensor_id,
+    sensorCode: row.sensor_code,
+    severity: row.severity,
+    message: row.message,
+    consecutiveCount: row.consecutive_count,
+    isResolved: row.is_resolved,
+    createdAt: row.created_at,
   };
 }
 
@@ -83,12 +98,15 @@ export async function ingestReading(payload = {}) {
     throw httpError(400, 'Marca de tiempo recordedAt inválida.');
   }
 
+  // HU-05: Validación física antes de actualizar última lectura válida o ejecutar detección
+  const validation = validatePhysicalReading(numericFields);
+
   const insertRes = await query(
     `INSERT INTO sensor_readings (
        sensor_id, protocol, temperature_c, humidity_pct, smoke_ppm,
        wind_speed_kmh, wind_direction_deg, is_valid, anomaly_reasons, recorded_at
      )
-     VALUES ($1,$2,$3,$4,$5,$6,$7,TRUE,'[]'::jsonb,$8)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10)
      RETURNING *`,
     [
       sensor.id,
@@ -98,41 +116,84 @@ export async function ingestReading(payload = {}) {
       numericFields.smokePpm,
       numericFields.windSpeedKmh,
       numericFields.windDirectionDeg,
+      validation.isValid,
+      JSON.stringify(validation.reasons),
       timestamp.toISOString(),
     ]
   );
 
   const reading = mapReadingRow(insertRes.rows[0]);
-  const snapshot = {
-    readingId: reading.id,
-    temperatureC: reading.temperatureC,
-    humidityPct: reading.humidityPct,
-    smokePpm: reading.smokePpm,
-    windSpeedKmh: reading.windSpeedKmh,
-    windDirectionDeg: reading.windDirectionDeg,
-    protocol: reading.protocol,
-    recordedAt: reading.recordedAt,
-  };
+  let technicalNotification = null;
 
-  await query(
-    `UPDATE sensors
-     SET last_reading_at = $1,
-         last_valid_reading = $2::jsonb,
-         consecutive_anomalies = 0,
-         updated_at = NOW()
-     WHERE id = $3`,
-    [reading.recordedAt, JSON.stringify(snapshot), sensor.id]
-  );
+  if (validation.isValid) {
+    const snapshot = {
+      readingId: reading.id,
+      temperatureC: reading.temperatureC,
+      humidityPct: reading.humidityPct,
+      smokePpm: reading.smokePpm,
+      windSpeedKmh: reading.windSpeedKmh,
+      windDirectionDeg: reading.windDirectionDeg,
+      protocol: reading.protocol,
+      recordedAt: reading.recordedAt,
+    };
 
-  broadcastEvent('SENSOR_READING', {
-    sensorId: sensor.id,
-    sensorCode: sensor.code,
-    sensorName: sensor.name,
-    zoneCode: sensor.zone_code,
-    latitude: Number(sensor.latitude),
-    longitude: Number(sensor.longitude),
-    reading,
-  });
+    await query(
+      `UPDATE sensors
+       SET last_reading_at = $1,
+           last_valid_reading = $2::jsonb,
+           consecutive_anomalies = 0,
+           updated_at = NOW()
+       WHERE id = $3`,
+      [reading.recordedAt, JSON.stringify(snapshot), sensor.id]
+    );
+
+    broadcastEvent('SENSOR_READING', {
+      sensorId: sensor.id,
+      sensorCode: sensor.code,
+      sensorName: sensor.name,
+      zoneCode: sensor.zone_code,
+      latitude: Number(sensor.latitude),
+      longitude: Number(sensor.longitude),
+      reading,
+    });
+  } else {
+    const nextConsecutive = (sensor.consecutive_anomalies || 0) + 1;
+    await query(
+      `UPDATE sensors
+       SET consecutive_anomalies = $1,
+           updated_at = NOW()
+       WHERE id = $2`,
+      [nextConsecutive, sensor.id]
+    );
+
+    if (nextConsecutive >= 3) {
+      const msg = `Sensor ${sensor.code} presenta ${nextConsecutive} lecturas anómalas consecutivas (${validation.reasons.join('; ')}). Requiere revisión técnica.`;
+      const notifRes = await query(
+        `INSERT INTO technical_notifications (
+           sensor_id, sensor_code, severity, message, consecutive_count
+         )
+         VALUES ($1, $2, 'Alta', $3, $4)
+         RETURNING *`,
+        [sensor.id, sensor.code, msg, nextConsecutive]
+      );
+      technicalNotification = mapNotificationRow(notifRes.rows[0]);
+
+      broadcastEvent('TECH_NOTIFICATION', technicalNotification);
+      await recordAuditLog({
+        username: 'system-validator',
+        userRole: 'Sistema',
+        ipAddress: 'internal',
+        action: 'SENSOR_CONSECUTIVE_ANOMALIES',
+        entityType: 'sensor',
+        entityId: sensor.id,
+        details: {
+          sensorCode: sensor.code,
+          consecutiveCount: nextConsecutive,
+          reasons: validation.reasons,
+        },
+      });
+    }
+  }
 
   return {
     sensor: {
@@ -142,6 +203,8 @@ export async function ingestReading(payload = {}) {
       zoneCode: sensor.zone_code,
     },
     reading,
+    shouldRunDetection: validation.isValid,
+    technicalNotification,
   };
 }
 
@@ -170,4 +233,23 @@ export async function getConnectivityStatus() {
     lastReadingAt: s.lastReadingAt,
     lastValidReading: s.lastValidReading,
   }));
+}
+
+export async function listTechnicalNotifications({ includeResolved = false } = {}) {
+  const where = includeResolved ? '' : 'WHERE is_resolved = FALSE';
+  const { rows } = await query(
+    `SELECT * FROM technical_notifications ${where} ORDER BY created_at DESC, id DESC LIMIT 50`
+  );
+  return rows.map(mapNotificationRow);
+}
+
+export async function resolveTechnicalNotification(id) {
+  const { rows } = await query(
+    `UPDATE technical_notifications
+     SET is_resolved = TRUE
+     WHERE id = $1
+     RETURNING *`,
+    [Number(id)]
+  );
+  return rows[0] ? mapNotificationRow(rows[0]) : null;
 }
