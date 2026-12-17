@@ -5,6 +5,7 @@ import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const API_MODULES = [
+  { path: '/geojson/layers', uiRoute: '/mapa', label: 'Mapa Dinámico GeoJSON (HU-13)', roles: ['Administrador', 'Coordinador', 'Analista', 'Brigadista', 'Operador de dron', 'Ciudadano'] },
   { path: '/modules/admin-config', uiRoute: '/admin-config', label: 'Configuración Admin', roles: ['Administrador'] },
   { path: '/thresholds', uiRoute: '/umbrales', label: 'Umbrales y Alertas (HU-30)', roles: ['Administrador'] },
   { path: '/audit-logs?limit=5', uiRoute: '/auditoria', label: 'Log de Auditoría (HU-29)', roles: ['Administrador'] },

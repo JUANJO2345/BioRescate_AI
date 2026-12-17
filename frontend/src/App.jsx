@@ -11,6 +11,7 @@ import IncidentsPage from './pages/IncidentsPage.jsx';
 import SensorsPage from './pages/SensorsPage.jsx';
 import ManualReportPage from './pages/ManualReportPage.jsx';
 import AlertsCenterPage from './pages/AlertsCenterPage.jsx';
+import MapPage from './pages/MapPage.jsx';
 
 function RoleModulePlaceholder({ title, description }) {
   return (
@@ -34,6 +35,26 @@ export default function App() {
               <ProtectedRoute>
                 <Layout>
                   <DashboardPage />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/mapa"
+            element={
+              <ProtectedRoute
+                allowedRoles={[
+                  'Administrador',
+                  'Coordinador',
+                  'Analista',
+                  'Brigadista',
+                  'Operador de dron',
+                  'Ciudadano',
+                ]}
+              >
+                <Layout>
+                  <MapPage />
                 </Layout>
               </ProtectedRoute>
             }

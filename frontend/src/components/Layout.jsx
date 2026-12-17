@@ -13,6 +13,7 @@ import {
   ClipboardList,
   FileWarning,
   Cpu,
+  Map,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import AlertNotificationBanner from './AlertNotificationBanner.jsx';
@@ -22,6 +23,12 @@ const NAV_ITEMS = [
     to: '/',
     label: 'Panel Principal',
     icon: LayoutDashboard,
+    roles: [],
+  },
+  {
+    to: '/mapa',
+    label: 'Mapa Dinámico',
+    icon: Map,
     roles: [],
   },
   {
