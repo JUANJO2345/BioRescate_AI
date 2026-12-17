@@ -12,6 +12,7 @@ import incidentsRoutes from './routes/incidents.routes.js';
 import sensorsRoutes from './routes/sensors.routes.js';
 import readingsRoutes from './routes/readings.routes.js';
 import hotspotsRoutes from './routes/hotspots.routes.js';
+import alertsRoutes from './routes/alerts.routes.js';
 
 export function createApp() {
   const app = express();
@@ -50,6 +51,7 @@ export function createApp() {
   app.use('/api/sensors', sensorsRoutes);
   app.use('/api/readings', readingsRoutes);
   app.use('/api/hotspots', hotspotsRoutes);
+  app.use('/api/alerts', alertsRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Recurso no encontrado.' });
