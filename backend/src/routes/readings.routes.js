@@ -5,6 +5,8 @@ import { authenticateJWT, authorizeRoles } from '../middlewares/auth.middleware.
 import {
   getSensorReadings,
   getSensorsConnectivity,
+  getTechnicalNotifications,
+  patchResolveNotification,
   postIngestReading,
 } from '../controllers/readings.controller.js';
 
@@ -36,6 +38,18 @@ const READ_ROLES = [
 
 router.post('/ingest', authenticateIngest, postIngestReading);
 router.get('/status', authenticateJWT, authorizeRoles(...READ_ROLES), getSensorsConnectivity);
+router.get(
+  '/notifications',
+  authenticateJWT,
+  authorizeRoles(ROLES.ADMIN, ROLES.COORDINATOR),
+  getTechnicalNotifications
+);
+router.patch(
+  '/notifications/:id/resolve',
+  authenticateJWT,
+  authorizeRoles(ROLES.ADMIN),
+  patchResolveNotification
+);
 router.get(
   '/sensor/:sensorId',
   authenticateJWT,
