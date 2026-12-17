@@ -21,4 +21,6 @@ export const env = {
     process.env.JWT_SECRET || 'biorescate_ai_dev_jwt_secret_2026_un_manizales',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS || 12),
+  simulatorKey:
+    process.env.SIMULATOR_API_KEY || 'biorescate-iot-dev-key-2026',
 };

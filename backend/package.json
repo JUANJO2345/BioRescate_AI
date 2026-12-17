@@ -9,6 +9,7 @@
     "start": "node src/server.js",
     "db:init": "node scripts/init-db.js",
     "audit:security": "node scripts/audit-security.js",
+    "simulate": "node ../simulator/sensor-simulator.js",
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {

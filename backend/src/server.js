@@ -6,6 +6,7 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { ensureTlsCerts } from '../scripts/generate-certs.js';
 import { createPlainHttpRejectionApp } from './middlewares/https.middleware.js';
+import { attachWebSocketServer } from './realtime/wsHub.js';
 
 export function createTlsServer(app, certs = ensureTlsCerts()) {
   return https.createServer(
@@ -26,6 +27,7 @@ export function startServers({
   const certs = ensureTlsCerts();
 
   const httpsServer = createTlsServer(app, certs);
+  attachWebSocketServer(httpsServer, '/ws');
   const httpRejectionServer = http.createServer(createPlainHttpRejectionApp());
 
   httpsServer.listen(httpsPort, () => {
