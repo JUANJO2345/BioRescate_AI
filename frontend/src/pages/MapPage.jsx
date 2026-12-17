@@ -2,15 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
+  Database,
   Flame,
   Layers,
   Map as MapIcon,
   Radio,
   RefreshCw,
   Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { saveCachedMapLayers, getCachedMapLayers } from '../utils/mapOfflineCache.js';
 
 const NEVADOS_CENTER = [4.855, -75.365];
 
@@ -47,6 +50,9 @@ export default function MapPage() {
   const [lastSyncAt, setLastSyncAt] = useState(null);
   const [lastWsEvent, setLastWsEvent] = useState(null);
   const [simulating, setSimulating] = useState(false);
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [usingCache, setUsingCache] = useState(false);
+  const [cachedAt, setCachedAt] = useState(null);
 
   const [visibleLayers, setVisibleLayers] = useState({
     sensors: true,
@@ -59,20 +65,44 @@ export default function MapPage() {
 
   const loadGeoJsonLayers = useCallback(async () => {
     setError('');
+    if (offlineMode) {
+      const cached = getCachedMapLayers();
+      if (cached) {
+        setLayersData(cached.payload);
+        setUsingCache(true);
+        setCachedAt(cached.cachedAt);
+      } else {
+        setError('No existe caché local previa en este navegador. Desactiva el modo offline primero para sincronizar.');
+      }
+      setLoading(false);
+      return;
+    }
+
     try {
       const data = await apiRequest('/geojson/layers');
+      const saved = saveCachedMapLayers(data);
       setLayersData(data);
+      setUsingCache(false);
+      setCachedAt(saved?.cachedAt || null);
       setLastSyncAt(new Date().toISOString());
     } catch (err) {
-      setError(err.message || 'Error consultando capas geográficas GeoJSON');
+      const cached = getCachedMapLayers();
+      if (cached) {
+        setLayersData(cached.payload);
+        setUsingCache(true);
+        setCachedAt(cached.cachedAt);
+        setError('Sin conexión con el servidor: mostrando última caché geográfica local.');
+      } else {
+        setError(err.message || 'Error consultando capas geográficas GeoJSON');
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [offlineMode]);
 
   useEffect(() => {
     loadGeoJsonLayers();
-  }, [loadGeoJsonLayers]);
+  }, [loadGeoJsonLayers, offlineMode]);
 
   // Inicializar mapa Leaflet con capa base OpenStreetMap
   useEffect(() => {
@@ -122,7 +152,9 @@ export default function MapPage() {
               type: msg.type,
               receivedAt: new Date().toISOString(),
             });
-            loadGeoJsonLayers();
+            if (!offlineMode) {
+              loadGeoJsonLayers();
+            }
           }
         } catch {
           // ignorar tramas no JSON
@@ -141,7 +173,7 @@ export default function MapPage() {
       clearTimeout(reconnectTimer);
       ws?.close();
     };
-  }, [loadGeoJsonLayers]);
+  }, [loadGeoJsonLayers, offlineMode]);
 
   // Renderizar capas GeoJSON cada vez que cambian los datos o filtros
   useEffect(() => {
@@ -340,6 +372,19 @@ export default function MapPage() {
 
           <button
             type="button"
+            onClick={() => setOfflineMode((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium cursor-pointer transition ${
+              offlineMode
+                ? 'bg-amber-600/30 border-amber-500 text-amber-200'
+                : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'
+            }`}
+          >
+            {offlineMode ? <WifiOff className="w-3.5 h-3.5" /> : <Database className="w-3.5 h-3.5" />}
+            {offlineMode ? 'Modo Caché Offline: ON' : 'Modo Caché Local Offline'}
+          </button>
+
+          <button
+            type="button"
             onClick={loadGeoJsonLayers}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 cursor-pointer"
           >
@@ -351,7 +396,7 @@ export default function MapPage() {
             <button
               type="button"
               onClick={handleSimulateLiveHotspot}
-              disabled={simulating}
+              disabled={simulating || offlineMode}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-rose-600/80 hover:bg-rose-500 border border-rose-500 text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
             >
               <Flame className="w-3.5 h-3.5" />
@@ -360,6 +405,27 @@ export default function MapPage() {
           )}
         </div>
       </header>
+
+      {usingCache && (
+        <div className="p-3.5 rounded-xl bg-amber-950/60 border border-amber-600/60 text-sm text-amber-200 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <WifiOff className="w-4 h-4 shrink-0 text-amber-300" />
+            <span>
+              <strong>Modo Caché Local Offline activo:</strong> renderizando capas GeoJSON guardadas localmente
+              {cachedAt ? ` (respaldo del ${new Date(cachedAt).toLocaleString('es-CO')})` : ''}.
+            </span>
+          </div>
+          {offlineMode && (
+            <button
+              type="button"
+              onClick={() => setOfflineMode(false)}
+              className="px-2.5 py-1 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 text-xs font-semibold text-amber-100 cursor-pointer shrink-0"
+            >
+              Volver en línea
+            </button>
+          )}
+        </div>
+      )}
 
       {error && (
         <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-700/60 text-sm text-rose-200">
@@ -426,6 +492,42 @@ export default function MapPage() {
           ref={mapContainerRef}
           className="w-full h-[520px] rounded-xl overflow-hidden border border-slate-800 z-0"
         />
+
+        <div className="pt-2 border-t border-slate-800 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-300">
+          <span className="font-semibold text-slate-400">Leyenda cartográfica:</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-full bg-[#10b981] border border-white inline-block" />
+            Sensor en línea
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-full bg-[#f59e0b] border border-white inline-block" />
+            Sensor retrasado
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-full bg-[#64748b] border border-white inline-block" />
+            Sensor inactivo / sin datos
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3.5 h-3.5 rounded bg-[#ef4444]/40 border-2 border-[#ef4444] inline-block" />
+            Perímetro crítico (Crítica / Alta)
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3.5 h-3.5 rounded bg-[#f97316]/40 border-2 border-[#f97316] inline-block" />
+            Perímetro medio (Media)
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3.5 h-3.5 rounded bg-[#eab308]/40 border-2 border-[#eab308] inline-block" />
+            Perímetro preventivo (Baja)
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-full bg-[#e11d48] border border-rose-300 inline-block" />
+            Alerta activa
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-full bg-[#0284c7] border border-sky-200 inline-block" />
+            Incidente en bitácora
+          </span>
+        </div>
       </div>
     </div>
   );
