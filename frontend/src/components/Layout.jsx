@@ -12,6 +12,7 @@ import {
   Sliders,
   ClipboardList,
   FileWarning,
+  Cpu,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -32,6 +33,18 @@ const NAV_ITEMS = [
     to: '/incidentes',
     label: 'Incidentes y Bitácora',
     icon: FileWarning,
+    roles: [
+      'Administrador',
+      'Coordinador',
+      'Analista',
+      'Brigadista',
+      'Operador de dron',
+    ],
+  },
+  {
+    to: '/sensores',
+    label: 'Sensores IoT',
+    icon: Cpu,
     roles: [
       'Administrador',
       'Coordinador',

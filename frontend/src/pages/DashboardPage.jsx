@@ -9,6 +9,7 @@ const API_MODULES = [
   { path: '/thresholds', uiRoute: '/umbrales', label: 'Umbrales y Alertas (HU-30)', roles: ['Administrador'] },
   { path: '/audit-logs?limit=5', uiRoute: '/auditoria', label: 'Log de Auditoría (HU-29)', roles: ['Administrador'] },
   { path: '/incidents', uiRoute: '/incidentes', label: 'Incidentes y Bitácora (HU-26)', roles: ['Administrador', 'Coordinador', 'Analista', 'Brigadista', 'Operador de dron'] },
+  { path: '/sensors', uiRoute: '/sensores', label: 'Sensores Ambientales (HU-01)', roles: ['Administrador', 'Coordinador', 'Analista', 'Brigadista', 'Operador de dron'] },
   { path: '/modules/command-center', uiRoute: '/centro-mando', label: 'Centro de Mando', roles: ['Administrador', 'Coordinador'] },
   { path: '/modules/analytics', uiRoute: '/analitica', label: 'Analítica Páramo', roles: ['Administrador', 'Coordinador', 'Analista'] },
   { path: '/modules/field-ops', uiRoute: '/campo', label: 'Operaciones Brigada', roles: ['Administrador', 'Coordinador', 'Brigadista'] },
