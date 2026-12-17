@@ -29,6 +29,7 @@ export default function SensorsPage() {
   const isAdmin = hasRole('Administrador');
 
   const [sensors, setSensors] = useState([]);
+  const [notifications, setNotifications] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [showForm, setShowForm] = useState(false);
@@ -40,12 +41,27 @@ export default function SensorsPage() {
     setLoading(true);
     setError('');
     try {
-      const data = await apiRequest('/sensors');
-      setSensors(data.items || []);
+      const [sensorsData, notifData] = await Promise.all([
+        apiRequest('/sensors'),
+        hasRole('Administrador', 'Coordinador')
+          ? apiRequest('/readings/notifications')
+          : Promise.resolve({ items: [] }),
+      ]);
+      setSensors(sensorsData.items || []);
+      setNotifications(notifData.items || []);
     } catch (err) {
       setError(err.message || 'No se pudo cargar el inventario de sensores.');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResolveNotif(id) {
+    try {
+      await apiRequest(`/readings/notifications/${id}/resolve`, { method: 'PATCH' });
+      await loadSensors();
+    } catch (err) {
+      setError(err.message);
     }
   }
 
@@ -171,6 +187,31 @@ export default function SensorsPage() {
         <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-700/60 text-emerald-200 text-sm flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{success}</span>
+        </div>
+      )}
+
+      {notifications.length > 0 && (
+        <div className="bg-amber-950/40 border border-amber-600/50 rounded-2xl p-4 space-y-2">
+          <div className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+            Notificaciones Técnicas por Lecturas Anómalas Consecutivas (HU-05)
+          </div>
+          {notifications.map((n) => (
+            <div
+              key={n.id}
+              className="flex flex-wrap items-center justify-between gap-2 text-xs text-amber-100 bg-slate-950/50 px-3 py-2 rounded-lg"
+            >
+              <span>{n.message}</span>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => handleResolveNotif(n.id)}
+                  className="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 cursor-pointer"
+                >
+                  Marcar atendida
+                </button>
+              )}
+            </div>
+          ))}
         </div>
       )}
 
