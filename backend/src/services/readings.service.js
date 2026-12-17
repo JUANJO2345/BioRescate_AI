@@ -221,6 +221,8 @@ export async function ingestReading(payload = {}) {
     technicalNotification,
     hotspot: detectionResult.hotspot || null,
     detectionTriggered: Boolean(detectionResult.detected),
+    alert: detectionResult.alert || null,
+    alertGrouped: Boolean(detectionResult.alertGrouped),
   };
 }
 

@@ -1,6 +1,7 @@
 import { query } from '../config/db.js';
 import { getActiveThresholdProfile } from './thresholds.service.js';
 import { broadcastEvent } from '../realtime/wsHub.js';
+import { triggerAutomaticAlert } from './alerts.service.js';
 
 /**
  * Evalúa una lectura válida frente a los umbrales configurados (HU-30) y un modelo IA heurístico
@@ -162,11 +163,21 @@ export async function evaluateReadingForHotspot({ sensor, reading }) {
 
   broadcastEvent('HOTSPOT_DETECTED', { hotspot, sensorCode: sensor.code });
 
+  const alertResult = await triggerAutomaticAlert({
+    sensor,
+    hotspot,
+    reading,
+    assessment,
+    thresholds,
+  });
+
   return {
     detected: true,
     hotspot,
     assessment,
     thresholds,
+    alert: alertResult.alert,
+    alertGrouped: alertResult.grouped,
   };
 }
 
