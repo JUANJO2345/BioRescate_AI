@@ -10,6 +10,7 @@ import ThresholdsPage from './pages/ThresholdsPage.jsx';
 import IncidentsPage from './pages/IncidentsPage.jsx';
 import SensorsPage from './pages/SensorsPage.jsx';
 import ManualReportPage from './pages/ManualReportPage.jsx';
+import AlertsCenterPage from './pages/AlertsCenterPage.jsx';
 
 function RoleModulePlaceholder({ title, description }) {
   return (
@@ -128,10 +129,7 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['Administrador', 'Coordinador']}>
                 <Layout>
-                  <RoleModulePlaceholder
-                    title="Centro de Mando de Emergencias"
-                    description="Autorizado para Administrador y Coordinador."
-                  />
+                  <AlertsCenterPage />
                 </Layout>
               </ProtectedRoute>
             }

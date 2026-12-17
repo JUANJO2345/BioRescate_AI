@@ -4,6 +4,7 @@ import { authenticateJWT, authorizeRoles } from '../middlewares/auth.middleware.
 import {
   getAlertDetail,
   getAlerts,
+  patchReviewAlert,
   postManualAlert,
 } from '../controllers/alerts.controller.js';
 
@@ -22,5 +23,10 @@ const READ_ROLES = [
 router.get('/', authorizeRoles(...READ_ROLES), getAlerts);
 router.get('/:id', authorizeRoles(...READ_ROLES), getAlertDetail);
 router.post('/manual', authorizeRoles(...ALL_ROLE_NAMES), postManualAlert);
+router.patch(
+  '/:id/review',
+  authorizeRoles(ROLES.COORDINATOR, ROLES.ADMIN),
+  patchReviewAlert
+);
 
 export default router;

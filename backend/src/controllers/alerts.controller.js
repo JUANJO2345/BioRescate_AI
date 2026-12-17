@@ -2,6 +2,7 @@ import {
   createManualAlert,
   getAlertById,
   listAlerts,
+  reviewAlert,
 } from '../services/alerts.service.js';
 import { recordAuditLog } from '../services/audit.service.js';
 
@@ -52,6 +53,35 @@ export async function postManualAlert(req, res, next) {
       });
     }
     return res.status(result.deduplicated ? 200 : 201).json(result);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function patchReviewAlert(req, res, next) {
+  try {
+    const alert = await reviewAlert({
+      id: req.params.id,
+      decision: req.body?.decision,
+      reason: req.body?.reason,
+      user: req.user,
+    });
+
+    await recordAuditLog({
+      req,
+      user: req.user,
+      action:
+        alert.status === 'confirmado' ? 'ALERT_CONFIRMED' : 'ALERT_DISCARDED',
+      entityType: 'alert',
+      entityId: alert.id,
+      details: {
+        code: alert.code,
+        decision: alert.status,
+        reason: alert.reviewReason,
+      },
+    });
+
+    return res.json({ item: alert });
   } catch (err) {
     return next(err);
   }

@@ -263,3 +263,56 @@ export async function createManualAlert({
 
   return { alert, deduplicated: false };
 }
+
+export async function reviewAlert({ id, decision, reason, user }) {
+  if (!['confirmado', 'descartado'].includes(decision)) {
+    throw httpError(400, 'Decisión inválida. Use "confirmado" o "descartado".');
+  }
+  if (!reason || String(reason).trim().length < 5) {
+    throw httpError(
+      400,
+      'El motivo de confirmación o descarte es obligatorio (mínimo 5 caracteres).'
+    );
+  }
+
+  const client = await pool.connect();
+  let updatedAlert;
+  try {
+    await client.query('BEGIN');
+    const curRes = await client.query('SELECT * FROM alerts WHERE id = $1 FOR UPDATE', [
+      Number(id),
+    ]);
+    if (curRes.rows.length === 0) {
+      throw httpError(404, 'Alerta no encontrada.');
+    }
+
+    const upd = await client.query(
+      `UPDATE alerts
+       SET status = $1,
+           reviewed_by = $2,
+           review_reason = $3,
+           reviewed_at = NOW()
+       WHERE id = $4
+       RETURNING *`,
+      [decision, user.id, String(reason).trim(), Number(id)]
+    );
+    updatedAlert = mapAlertRow(upd.rows[0]);
+
+    if (decision === 'descartado' && updatedAlert.hotspotId) {
+      await client.query(
+        `UPDATE fire_hotspots SET status = 'descartado', updated_at = NOW() WHERE id = $1`,
+        [updatedAlert.hotspotId]
+      );
+    }
+
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  broadcastEvent('ALERT_REVIEWED', { alert: updatedAlert });
+  return updatedAlert;
+}
