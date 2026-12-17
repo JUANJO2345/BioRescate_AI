@@ -9,6 +9,7 @@ import modulesRoutes from './routes/modules.routes.js';
 import auditRoutes from './routes/audit.routes.js';
 import thresholdsRoutes from './routes/thresholds.routes.js';
 import incidentsRoutes from './routes/incidents.routes.js';
+import sensorsRoutes from './routes/sensors.routes.js';
 
 export function createApp() {
   const app = express();
@@ -44,6 +45,7 @@ export function createApp() {
   app.use('/api/audit-logs', auditRoutes);
   app.use('/api/thresholds', thresholdsRoutes);
   app.use('/api/incidents', incidentsRoutes);
+  app.use('/api/sensors', sensorsRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Recurso no encontrado.' });
