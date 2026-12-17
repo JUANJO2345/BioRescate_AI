@@ -219,6 +219,76 @@ export async function seedDatabase(dbPool = defaultPool) {
     }
   }
 
+  const hasSensors = await dbPool.query(
+    "SELECT to_regclass('public.sensors') IS NOT NULL AS exists"
+  );
+  if (hasSensors.rows[0]?.exists) {
+    const DEFAULT_SENSORS = [
+      {
+        code: 'SEN-NEV-01',
+        name: 'Estación Valle de las Tumbas',
+        sensorType: 'multivariable',
+        zoneCode: 'PARAMO_LOS_NEVADOS',
+        latitude: 4.8925,
+        longitude: -75.3412,
+        elevationM: 4120,
+        samplingIntervalSec: 5,
+      },
+      {
+        code: 'SEN-OTUN-02',
+        name: 'Sensor Ladera Laguna del Otún',
+        sensorType: 'multivariable',
+        zoneCode: 'ESTACION_OTUN_SUR',
+        latitude: 4.78245,
+        longitude: -75.41482,
+        elevationM: 3950,
+        samplingIntervalSec: 5,
+      },
+      {
+        code: 'SEN-CISNE-03',
+        name: 'Nodo Térmico Sector El Cisne',
+        sensorType: 'temperatura',
+        zoneCode: 'PARAMO_LOS_NEVADOS',
+        latitude: 4.8412,
+        longitude: -75.3671,
+        elevationM: 4050,
+        samplingIntervalSec: 5,
+      },
+      {
+        code: 'SEN-RUIZ-04',
+        name: 'Estación Humo y Viento Brisas',
+        sensorType: 'humo',
+        zoneCode: 'PARAMO_LOS_NEVADOS',
+        latitude: 4.9186,
+        longitude: -75.3315,
+        elevationM: 4180,
+        samplingIntervalSec: 5,
+      },
+    ];
+
+    for (const s of DEFAULT_SENSORS) {
+      await dbPool.query(
+        `INSERT INTO sensors (
+           code, name, sensor_type, zone_code, latitude, longitude,
+           elevation_m, sampling_interval_sec, is_active, created_by
+         )
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,TRUE,$9)
+         ON CONFLICT (code) DO NOTHING`,
+        [
+          s.code,
+          s.name,
+          s.sensorType,
+          s.zoneCode,
+          s.latitude,
+          s.longitude,
+          s.elevationM,
+          s.samplingIntervalSec,
+          adminId,
+        ]
+      );
+    }
+  }
+
   return {
     rolesCount: roleIdByName.size,
     usersCount: SEED_USERS.length,
