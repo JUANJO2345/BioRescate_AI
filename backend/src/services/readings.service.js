@@ -3,6 +3,7 @@ import { broadcastEvent } from '../realtime/wsHub.js';
 import { listSensors } from './sensors.service.js';
 import { validatePhysicalReading } from './readingValidator.service.js';
 import { recordAuditLog } from './audit.service.js';
+import { evaluateReadingForHotspot } from './detection.service.js';
 
 function httpError(status, message) {
   const err = new Error(message);
@@ -124,6 +125,7 @@ export async function ingestReading(payload = {}) {
 
   const reading = mapReadingRow(insertRes.rows[0]);
   let technicalNotification = null;
+  let detectionResult = { detected: false, hotspot: null };
 
   if (validation.isValid) {
     const snapshot = {
@@ -154,6 +156,18 @@ export async function ingestReading(payload = {}) {
       zoneCode: sensor.zone_code,
       latitude: Number(sensor.latitude),
       longitude: Number(sensor.longitude),
+      reading,
+    });
+
+    detectionResult = await evaluateReadingForHotspot({
+      sensor: {
+        id: sensor.id,
+        code: sensor.code,
+        name: sensor.name,
+        zoneCode: sensor.zone_code,
+        latitude: Number(sensor.latitude),
+        longitude: Number(sensor.longitude),
+      },
       reading,
     });
   } else {
@@ -205,6 +219,8 @@ export async function ingestReading(payload = {}) {
     reading,
     shouldRunDetection: validation.isValid,
     technicalNotification,
+    hotspot: detectionResult.hotspot || null,
+    detectionTriggered: Boolean(detectionResult.detected),
   };
 }
 
