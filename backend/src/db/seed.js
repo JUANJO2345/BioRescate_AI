@@ -289,6 +289,45 @@ export async function seedDatabase(dbPool = defaultPool) {
     }
   }
 
+  const hasHotspots = await dbPool.query(
+    "SELECT to_regclass('public.fire_hotspots') IS NOT NULL AS exists"
+  );
+  if (hasHotspots.rows[0]?.exists) {
+    const existingHotspots = await dbPool.query('SELECT COUNT(*)::int AS cnt FROM fire_hotspots');
+    if ((existingHotspots.rows[0]?.cnt || 0) === 0) {
+      const otunSensor = await dbPool.query(
+        "SELECT id, zone_code, latitude, longitude FROM sensors WHERE code = 'SEN-OTUN-02' LIMIT 1"
+      );
+      if (otunSensor.rows.length > 0) {
+        const s = otunSensor.rows[0];
+        const hsRes = await dbPool.query(
+          `INSERT INTO fire_hotspots (
+             sensor_id, zone_code, latitude, longitude, severity,
+             ignition_probability, estimated_radius_m, wind_speed_kmh, wind_direction_deg,
+             detection_reason, status
+           )
+           VALUES ($1,$2,$3,$4,'Alta',0.865,320,18,65,'Superación simultánea de temperatura (28.4 °C), sequedad (21 %) y humo (134 ppm).','activo')
+           RETURNING id`,
+          [s.id, s.zone_code, s.latitude, s.longitude]
+        );
+        await dbPool.query(
+          `INSERT INTO alerts (
+             code, source, sensor_id, hotspot_id, zone_code, title, description,
+             latitude, longitude, severity, status, grouped_count, reporter_name
+           )
+           VALUES (
+             'ALT-2026-001', 'AUTOMATICA', $1, $2, $3,
+             'Posible foco térmico en Cuenca Alta Laguna del Otún',
+             'Detección automática inicial por superación de umbrales críticos.',
+             $4, $5, 'Alta', 'pendiente', 1, 'Motor Detección IA'
+           )
+           ON CONFLICT (code) DO NOTHING`,
+          [s.id, hsRes.rows[0].id, s.zone_code, s.latitude, s.longitude]
+        );
+      }
+    }
+  }
+
   return {
     rolesCount: roleIdByName.size,
     usersCount: SEED_USERS.length,
