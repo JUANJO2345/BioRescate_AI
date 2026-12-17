@@ -1,0 +1,119 @@
+{
+  "info": {
+    "name": "BioRescate AI - Sprint 1 Completo (14 Historias / JSON + GeoJSON)",
+    "_postman_id": "biorescate-sprint1-completo-2026",
+    "description": "Colección integral Postman v2.1 sobre HTTPS (TLS 1.2+) para Bloques A, B y C (HU-01..HU-45).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://localhost:3443" },
+    { "key": "httpUrl", "value": "http://localhost:3000" },
+    { "key": "simulatorKey", "value": "biorescate-iot-dev-key-2026" },
+    { "key": "token", "value": "" },
+    { "key": "alertId", "value": "1" },
+    { "key": "incidentId", "value": "1" },
+    { "key": "sensorId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "1. Seguridad y Roles (HU-28, HU-36)",
+      "item": [
+        { "name": "Health HTTPS (TLS 1.2+)", "request": { "method": "GET", "url": "{{baseUrl}}/api/health" } },
+        { "name": "Rechazo HTTP sin cifrar (426)", "request": { "method": "GET", "url": "{{httpUrl}}/api/health" } },
+        {
+          "name": "Login Administrador (guarda {{token}})",
+          "event": [{ "listen": "test", "script": { "exec": ["const d = pm.response.json(); if (d.token) pm.collectionVariables.set('token', d.token);"], "type": "text/javascript" } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@biorescate.co\",\n  \"password\": \"BioRescate2026!\"\n}" },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        { "name": "Perfil actual (/api/auth/me)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/auth/me" } }
+      ]
+    },
+    {
+      "name": "2. Sensores e Ingesta IoT (HU-01, HU-02, HU-05)",
+      "item": [
+        { "name": "Listar sensores", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/sensors" } },
+        {
+          "name": "Ingestar lectura válida (activa detección HU-06/HU-07)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-simulator-key", "value": "{{simulatorKey}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"sensorCode\": \"SEN-OTUN-02\",\n  \"protocol\": \"HTTPS\",\n  \"temperatureC\": 31.5,\n  \"humidityPct\": 18,\n  \"smokePpm\": 175,\n  \"windSpeedKmh\": 22,\n  \"windDirectionDeg\": 65\n}" },
+            "url": "{{baseUrl}}/api/readings/ingest"
+          }
+        },
+        {
+          "name": "Ingestar lectura anómala (HU-05 excluida)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-simulator-key", "value": "{{simulatorKey}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"sensorCode\": \"SEN-CISNE-03\",\n  \"protocol\": \"MQTT\",\n  \"temperatureC\": 420,\n  \"humidityPct\": -15,\n  \"smokePpm\": -10,\n  \"windSpeedKmh\": 12,\n  \"windDirectionDeg\": 90\n}" },
+            "url": "{{baseUrl}}/api/readings/ingest"
+          }
+        },
+        { "name": "Estado conectividad / retrasos", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/readings/status" } },
+        { "name": "Notificaciones técnicas (HU-05)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/readings/notifications" } }
+      ]
+    },
+    {
+      "name": "3. Focos y Alertas (HU-06, HU-07, HU-08, HU-09)",
+      "item": [
+        { "name": "Listar focos detectados", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/hotspots" } },
+        { "name": "Listar alertas", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/alerts" } },
+        {
+          "name": "Enviar reporte manual con GPS (HU-08)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"title\": \"Humo en sector El Cisne\",\n  \"description\": \"Columna densa observada por brigadista.\",\n  \"latitude\": 4.8412,\n  \"longitude\": -75.3671,\n  \"severity\": \"Alta\"\n}" },
+            "url": "{{baseUrl}}/api/alerts/manual"
+          }
+        },
+        {
+          "name": "Confirmar o descartar alerta con motivo (HU-09)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"decision\": \"confirmado\",\n  \"reason\": \"Validado foco activo con telemetría en campo.\"\n}" },
+            "url": "{{baseUrl}}/api/alerts/{{alertId}}/review"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. API GeoJSON Estándar (HU-45, HU-13)",
+      "item": [
+        { "name": "GeoJSON Sensores (Point)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/geojson/sensors" } },
+        { "name": "GeoJSON Focos y Perímetros (Point + Polygon)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/geojson/hotspots" } },
+        { "name": "GeoJSON Alertas (Point)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/geojson/alerts" } },
+        { "name": "GeoJSON Incidentes (Point)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/geojson/incidents" } },
+        { "name": "Capas GeoJSON Consolidadas", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/geojson/layers" } }
+      ]
+    },
+    {
+      "name": "5. Auditoría, Umbrales e Incidentes (HU-29, HU-30, HU-26)",
+      "item": [
+        { "name": "Consultar Log de Auditoría", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/audit-logs?limit=20" } },
+        { "name": "Perfil de umbrales activo", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/thresholds/active" } },
+        { "name": "Listar incidentes", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/incidents" } },
+        { "name": "Detalle incidente y bitácora", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/incidents/{{incidentId}}" } }
+      ]
+    }
+  ]
+}
