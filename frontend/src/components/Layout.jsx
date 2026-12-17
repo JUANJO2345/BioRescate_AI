@@ -15,6 +15,7 @@ import {
   Cpu,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import AlertNotificationBanner from './AlertNotificationBanner.jsx';
 
 const NAV_ITEMS = [
   {
@@ -184,7 +185,10 @@ export default function Layout({ children }) {
         </div>
       </aside>
 
-      <main className="flex-1 p-6 md:p-8 overflow-y-auto">{children}</main>
+      <main className="flex-1 p-6 md:p-8 overflow-y-auto">
+        <AlertNotificationBanner />
+        {children}
+      </main>
     </div>
   );
 }
