@@ -9,6 +9,7 @@ import AuditLogsPage from './pages/AuditLogsPage.jsx';
 import ThresholdsPage from './pages/ThresholdsPage.jsx';
 import IncidentsPage from './pages/IncidentsPage.jsx';
 import SensorsPage from './pages/SensorsPage.jsx';
+import ManualReportPage from './pages/ManualReportPage.jsx';
 
 function RoleModulePlaceholder({ title, description }) {
   return (
@@ -192,10 +193,7 @@ export default function App() {
                 ]}
               >
                 <Layout>
-                  <RoleModulePlaceholder
-                    title="Reporte Manual de Incendio"
-                    description="Habilitado para todos los roles autenticados."
-                  />
+                  <ManualReportPage />
                 </Layout>
               </ProtectedRoute>
             }

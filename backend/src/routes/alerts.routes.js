@@ -1,7 +1,11 @@
 import { Router } from 'express';
-import { ROLES } from '../config/roles.js';
+import { ALL_ROLE_NAMES, ROLES } from '../config/roles.js';
 import { authenticateJWT, authorizeRoles } from '../middlewares/auth.middleware.js';
-import { getAlertDetail, getAlerts } from '../controllers/alerts.controller.js';
+import {
+  getAlertDetail,
+  getAlerts,
+  postManualAlert,
+} from '../controllers/alerts.controller.js';
 
 const router = Router();
 
@@ -17,5 +21,6 @@ const READ_ROLES = [
 
 router.get('/', authorizeRoles(...READ_ROLES), getAlerts);
 router.get('/:id', authorizeRoles(...READ_ROLES), getAlertDetail);
+router.post('/manual', authorizeRoles(...ALL_ROLE_NAMES), postManualAlert);
 
 export default router;
