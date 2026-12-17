@@ -163,3 +163,103 @@ export async function getAlertById(id) {
   const { rows } = await query('SELECT * FROM alerts WHERE id = $1', [Number(id)]);
   return mapAlertRow(rows[0]);
 }
+
+function httpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+export async function createManualAlert({
+  title = '',
+  description,
+  latitude,
+  longitude,
+  severity = 'Alta',
+  photoDataUrl = null,
+  clientOfflineId = null,
+  user,
+}) {
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+    throw httpError(400, 'Ubicación GPS inválida: latitud fuera de rango.');
+  }
+  if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+    throw httpError(400, 'Ubicación GPS inválida: longitud fuera de rango.');
+  }
+  if (!description || String(description).trim().length < 5) {
+    throw httpError(400, 'La descripción del reporte debe tener al menos 5 caracteres.');
+  }
+  if (!['Baja', 'Media', 'Alta', 'Crítica'].includes(severity)) {
+    throw httpError(400, 'Severidad inválida. Permitidas: Baja, Media, Alta, Crítica.');
+  }
+  if (photoDataUrl && !String(photoDataUrl).startsWith('data:image/')) {
+    throw httpError(400, 'Formato de fotografía inválido (se requiere Data URL de imagen).');
+  }
+
+  if (clientOfflineId) {
+    const dupRes = await query(
+      'SELECT * FROM alerts WHERE client_offline_id = $1 LIMIT 1',
+      [String(clientOfflineId).trim()]
+    );
+    if (dupRes.rows.length > 0) {
+      return { alert: mapAlertRow(dupRes.rows[0]), deduplicated: true };
+    }
+  }
+
+  const resolvedTitle =
+    title && String(title).trim()
+      ? String(title).trim()
+      : `Reporte manual en campo (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+
+  const client = await pool.connect();
+  let alert;
+  try {
+    await client.query('BEGIN');
+    const tempCode = `TMP-MAN-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const ins = await client.query(
+      `INSERT INTO alerts (
+         code, source, zone_code, title, description,
+         latitude, longitude, severity, status, grouped_count,
+         photo_data_url, client_offline_id, reported_by, reporter_name
+       )
+       VALUES ($1,'MANUAL','PARAMO_LOS_NEVADOS',$2,$3,$4,$5,$6,'pendiente',1,$7,$8,$9,$10)
+       RETURNING id`,
+      [
+        tempCode,
+        resolvedTitle,
+        String(description).trim(),
+        lat,
+        lng,
+        severity,
+        photoDataUrl || null,
+        clientOfflineId ? String(clientOfflineId).trim() : null,
+        user?.id ?? null,
+        user?.fullName || user?.email || 'Ciudadano',
+      ]
+    );
+    const id = ins.rows[0].id;
+    const finalCode = `ALT-MAN-${new Date().getUTCFullYear()}-${String(id).padStart(3, '0')}`;
+    const upd = await client.query(
+      'UPDATE alerts SET code = $1 WHERE id = $2 RETURNING *',
+      [finalCode, id]
+    );
+    alert = mapAlertRow(upd.rows[0]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  broadcastEvent('ALERT_TRIGGERED', {
+    alert,
+    grouped: false,
+    soundAlertEnabled: true,
+    visualAlertEnabled: true,
+  });
+
+  return { alert, deduplicated: false };
+}
